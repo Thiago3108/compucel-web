@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-marca: #1e5bd8;
+  --color-marca-oscuro: #1747a8;
+  --color-marca-suave: #e8effc;
+  --color-acento: #f59e0b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased;
+}
+
+/* Barra inferior del celular: respeta la zona del gesto de inicio en iPhone. */
+.zona-segura-abajo {
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -1,0 +1,21 @@
+# Postgres local para desarrollo. El backend y el frontend se corren aparte (ver README).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: compucel
+      POSTGRES_PASSWORD: compucel
+      POSTGRES_DB: compucel
+      TZ: America/Bogota
+    ports:
+      # 5433 en el PC: el 5432 lo usa el PostgreSQL instalado en Windows.
+      - "5433:5432"
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U compucel"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  datos_postgres:
