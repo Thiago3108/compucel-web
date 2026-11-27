@@ -14,7 +14,7 @@ import sys
 from sqlalchemy import select
 
 from app.core.database import SesionLocal, engine
-from app.core.security import hash_clave
+from app.core.security import hash_clave, verificar_clave
 from app.models import AjustesNegocio, Rol, Usuario
 from app.schemas.usuarios import CLAVE_MINIMA, UsuarioCrear
 
@@ -55,15 +55,51 @@ def main() -> None:
     p.add_argument("--usuario", required=True)
     p.add_argument("--nombre", required=True)
     p.add_argument("--negocio", help="Nombre del negocio para los tickets")
+    p.add_argument(
+        "--ver-clave",
+        action="store_true",
+        help="Muestra la clave mientras se escribe (si la terminal no la lee bien oculta)",
+    )
+    pr = sub.add_parser("probar-clave", help="Dice si una clave coincide con la guardada")
+    pr.add_argument("--usuario", required=True)
+    pr.add_argument("--ver-clave", action="store_true")
     args = parser.parse_args()
 
-    clave = getpass.getpass(f"Clave (mínimo {CLAVE_MINIMA} caracteres): ")
-    if clave != getpass.getpass("Repite la clave: "):
+    if args.comando == "probar-clave":
+        clave = _pedir_clave("Clave a probar: ", args.ver_clave)
+        print(asyncio.run(probar_clave(args.usuario, clave)))
+        return
+
+    clave = _pedir_clave(f"Clave (mínimo {CLAVE_MINIMA} caracteres): ", args.ver_clave)
+    if clave != _pedir_clave("Repite la clave: ", args.ver_clave):
         sys.exit("Las claves no coinciden.")
     try:
         print(asyncio.run(crear_admin(args.usuario, args.nombre, clave, args.negocio)))
+        print(f"La clave guardada tiene {len(clave)} caracteres.")
     except ValueError as e:  # validación de pydantic (clave corta, usuario inválido...)
         sys.exit(f"Datos inválidos: {e}")
+
+
+def _pedir_clave(mensaje: str, visible: bool) -> str:
+    # Algunas terminales de Windows entregan la clave oculta con un \r o espacios de más:
+    # se limpian los bordes para que coincida con lo que se escribe en la página.
+    clave = input(mensaje) if visible else getpass.getpass(mensaje)
+    return clave.strip("\r\n")
+
+
+async def probar_clave(usuario: str, clave: str) -> str:
+    async with SesionLocal() as db:
+        u = await db.scalar(select(Usuario).where(Usuario.usuario == usuario.strip().lower()))
+    await engine.dispose()
+    if u is None:
+        return f"No existe el usuario '{usuario}'."
+    detalle = f"(escribiste {len(clave)} caracteres"
+    detalle += ", con espacios al inicio o al final)" if clave != clave.strip() else ")"
+    if not u.activo:
+        return f"El usuario '{u.usuario}' está desactivado."
+    if verificar_clave(clave, u.clave_hash):
+        return f"COINCIDE: esa es la clave de '{u.usuario}' {detalle}."
+    return f"NO coincide con la clave guardada de '{u.usuario}' {detalle}."
 
 
 if __name__ == "__main__":
