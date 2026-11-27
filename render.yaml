@@ -1,0 +1,18 @@
+# Blueprint de Render: un solo servicio web (API + web en el mismo dominio) desde el Dockerfile.
+# En Render: New > Blueprint > elegir este repositorio. Pide DATABASE_URL (la de Neon).
+services:
+  - type: web
+    name: compucel
+    runtime: docker
+    plan: free
+    region: virginia # la más cercana a Colombia entre las disponibles
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/salud
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false # se pega a mano: la URL de Neon tal cual
+      - key: SECRET_KEY
+        generateValue: true # Render genera una clave aleatoria
+      - key: ZONA_HORARIA
+        value: America/Bogota

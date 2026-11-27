@@ -6,6 +6,7 @@ import {
   type LucideIcon,
   LogOut,
   Package,
+  Printer,
   Receipt,
   Settings,
   Truck,
@@ -32,10 +33,11 @@ const SECCIONES: Seccion[] = [
   { ruta: "/recibos", texto: "Recibos", icono: Wrench, principal: true },
   { ruta: "/facturas", texto: "Facturas", icono: Receipt, principal: true },
   { ruta: "/inventario", texto: "Inventario", icono: Package, principal: true },
-  { ruta: "/pedidos", texto: "Pedidos", icono: Truck },
+  { ruta: "/pedidos", texto: "Pedidos", icono: Truck, soloAdmin: true },
   { ruta: "/movimientos", texto: "Movimientos", icono: ArrowLeftRight },
   { ruta: "/usuarios", texto: "Usuarios", icono: Users, soloAdmin: true },
   { ruta: "/ajustes", texto: "Ajustes", icono: Settings, soloAdmin: true },
+  { ruta: "/impresora", texto: "Impresora", icono: Printer },
   { ruta: "/mi-cuenta", texto: "Mi cuenta", icono: CircleUser },
 ];
 

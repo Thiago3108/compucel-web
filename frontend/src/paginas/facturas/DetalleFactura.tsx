@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Ban, Pencil } from "lucide-react";
+import { Ban, Pencil, Printer } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../../api/cliente";
 import type { Factura, Usuario } from "../../api/tipos";
 import { Aviso, Boton, Cargando, Tarjeta } from "../../componentes/ui";
+import { ticketFactura } from "../../impresion/ticket";
+import { useImprimir } from "../../impresion/usarImpresora";
 import { formatoFechaHora, pesos } from "../../lib/formato";
 import { useRefrescarRecibos } from "../recibos/comun";
 
@@ -13,6 +15,7 @@ export default function DetalleFactura({ usuario }: { usuario: Usuario }) {
   const navegar = useNavigate();
   const refrescar = useRefrescarRecibos();
   const esAdmin = usuario.rol === "ADMIN";
+  const impresion = useImprimir();
   const consulta = useQuery({ queryKey: ["facturas", "detalle", id], queryFn: () => api<Factura>(`/facturas/${id}`) });
 
   const anular = useMutation({
@@ -41,24 +44,32 @@ export default function DetalleFactura({ usuario }: { usuario: Usuario }) {
           <p className="text-sm text-slate-500">{formatoFechaHora(f.fecha)}</p>
           <h1 className="text-xl font-semibold sm:text-2xl">Factura #{f.id}</h1>
           <p className="text-slate-700">
-            {f.nombre_cliente}
+            <Link to={`/clientes?${new URLSearchParams({ nombre: f.nombre_cliente })}`} className="text-marca hover:underline">
+              {f.nombre_cliente}
+            </Link>
             {f.cedula_cliente && <span className="text-slate-500"> · CC {f.cedula_cliente}</span>}
           </p>
           {f.usuario_nombre && <p className="text-sm text-slate-500">Atendió {f.usuario_nombre}</p>}
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="secundario" cargando={impresion.imprimiendo} onClick={() => impresion.imprimir((n, ancho) => ticketFactura(f, n, ancho))}>
+            <Printer className="size-4" aria-hidden /> Imprimir
+          </Boton>
         {esAdmin && (
-          <div className="flex gap-2">
+          <>
             <Link to={`/facturas/${f.id}/editar`} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50">
               <Pencil className="size-4" aria-hidden /> Editar
             </Link>
             <Boton variante="fantasma" className="text-red-700 hover:bg-red-50" cargando={anular.isPending} onClick={confirmarAnulacion}>
               <Ban className="size-4" aria-hidden /> Anular
             </Boton>
-          </div>
+          </>
         )}
+        </div>
       </div>
 
       {anular.isError && <Aviso>{anular.error.message}</Aviso>}
+      {impresion.error && <Aviso>{impresion.error}</Aviso>}
 
       {f.recibo_id !== null && (
         <Link to={`/recibos/${f.recibo_id}`} className="rounded-lg bg-marca-suave px-3 py-2 text-sm text-marca hover:underline">
@@ -110,7 +121,6 @@ export default function DetalleFactura({ usuario }: { usuario: Usuario }) {
           )}
         </dl>
       </Tarjeta>
-      <p className="text-sm text-slate-500">La impresión del ticket llega en la Fase 5.</p>
     </div>
   );
 }

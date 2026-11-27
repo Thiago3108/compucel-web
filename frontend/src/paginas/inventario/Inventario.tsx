@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArchiveRestore, ArrowLeftRight, Plus, ScanBarcode, Search, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { ErrorApi, api } from "../../api/cliente";
 import type { Pagina, Producto, ResumenInventario, TipoMovimiento, Usuario } from "../../api/tipos";
@@ -34,7 +35,9 @@ export default function Inventario({ usuario }: { usuario: Usuario }) {
   const esAdmin = usuario.rol === "ADMIN";
   const [texto, setTexto] = useState("");
   const q = useRetardado(texto.trim());
-  const [filtro, setFiltro] = useState<Filtro>("activos");
+  // ?filtro=stock_bajo llega desde el Inicio.
+  const [params] = useSearchParams();
+  const [filtro, setFiltro] = useState<Filtro>(() => (params.get("filtro") === "stock_bajo" ? "stock_bajo" : "activos"));
   const [modal, setModal] = useState<Modal>(null);
   const [mensaje, setMensaje] = useState<Mensaje | null>(null);
   const [buscandoCodigo, setBuscandoCodigo] = useState(false);

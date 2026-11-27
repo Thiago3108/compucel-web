@@ -39,3 +39,17 @@ async def test_nombre_publico_sin_sesion(cliente: AsyncClient) -> None:
 
 async def test_salud_sin_sesion(cliente: AsyncClient) -> None:
     assert (await cliente.get("/api/salud")).json() == {"ok": True}
+
+
+async def test_manifiesto_pwa_con_el_nombre_del_negocio(cliente: AsyncClient) -> None:
+    r = await cliente.get("/api/ajustes/manifest.webmanifest")
+    assert r.status_code == 200 and r.headers["content-type"].startswith(
+        "application/manifest+json"
+    )
+    assert r.json()["name"] == "Mi taller" and r.json()["display"] == "standalone"
+
+
+async def test_encabezados_de_seguridad(cliente: AsyncClient) -> None:
+    h = (await cliente.get("/api/salud")).headers
+    assert h["x-frame-options"] == "DENY" and h["x-content-type-options"] == "nosniff"
+    assert "camera=(self)" in h["permissions-policy"]

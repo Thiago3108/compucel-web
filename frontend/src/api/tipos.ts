@@ -143,6 +143,63 @@ export interface PaginaFacturas extends Pagina<FacturaResumen> {
   suma_total: number;
 }
 
+export interface LineaPedido {
+  id: number;
+  nombre: string;
+  cantidad: number;
+  costo_unitario: number;
+  precio_venta: number;
+  subtotal: number;
+  marcado: boolean;
+  producto_id: number | null;
+  codigo_barras: string | null;
+  /** Stock actual del producto en inventario; null = producto nuevo (se crea al recibir). */
+  stock_actual: number | null;
+}
+
+export interface ListaPedido {
+  items: LineaPedido[];
+  total: number;
+}
+
+export interface PedidoResumen {
+  id: number;
+  fecha: string;
+  proveedor: string;
+  total: number;
+  lineas: number;
+  usuario_nombre: string | null;
+}
+
+export interface PedidoDetalle extends PedidoResumen {
+  items: LineaPedido[];
+}
+
+export interface Inicio {
+  reparaciones: {
+    sin_arreglar: number;
+    arreglados: number;
+    vencidos: number;
+    terminados_hoy: number;
+    entregados_hoy: number;
+  };
+  umbral_stock_bajo: number;
+  stock_bajo_total: number;
+  stock_bajo: { id: number; nombre: string; stock: number; en_pedido: boolean | null }[];
+  ingresos: { hoy: number; semana: number; por_dia: { fecha: string; total: number }[] } | null;
+  por_pedir: number | null;
+  ultimos_pedidos: PedidoResumen[] | null;
+}
+
+export interface HistorialCliente {
+  nombre: string;
+  telefono: string;
+  cedula: string;
+  recibos: Recibo[];
+  facturas: FacturaResumen[];
+  total_facturado: number;
+}
+
 export const ETIQUETA_ROL: Record<Rol, string> = {
   ADMIN: "Administrador",
   EMPLEADO: "Empleado",

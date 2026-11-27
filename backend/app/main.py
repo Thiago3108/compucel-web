@@ -1,7 +1,7 @@
 import mimetypes
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,7 +12,9 @@ from app.routers import (
     auth,
     clientes,
     facturas,
+    inicio,
     movimientos,
+    pedidos,
     productos,
     recibos,
     usuarios,
@@ -28,6 +30,21 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json" if settings.ENTORNO == "desarrollo" else None,
 )
+
+
+@app.middleware("http")
+async def encabezados_de_seguridad(request: Request, call_next) -> Response:
+    respuesta = await call_next(request)
+    h = respuesta.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")  # nadie puede meter la app en un iframe ajeno
+    h.setdefault("Referrer-Policy", "same-origin")
+    # Cámara (escáner) e impresoras: solo esta página, nunca un sitio incrustado.
+    h.setdefault("Permissions-Policy", "camera=(self), usb=(self), serial=(self), bluetooth=(self)")
+    if settings.ENTORNO == "produccion":
+        h.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return respuesta
+
 
 if settings.cors_origins:
     app.add_middleware(
@@ -47,6 +64,8 @@ api.include_router(movimientos.router)
 api.include_router(recibos.router)
 api.include_router(facturas.router)
 api.include_router(clientes.router)
+api.include_router(pedidos.router)
+api.include_router(inicio.router)
 
 
 @api.get("/salud", tags=["sistema"])

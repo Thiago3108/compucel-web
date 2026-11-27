@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Eye, EyeOff, Pencil, Phone, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Phone, Printer, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../../api/cliente";
 import type { ReciboDetalle, Usuario } from "../../api/tipos";
 import { Aviso, Boton, Cargando, Tarjeta } from "../../componentes/ui";
+import { ticketRecibo } from "../../impresion/ticket";
+import { useImprimir } from "../../impresion/usarImpresora";
 import { formatoFechaHora, pesos } from "../../lib/formato";
 import { ChipEstado, Cuenta, useRefrescarRecibos } from "./comun";
 
@@ -26,6 +28,7 @@ export default function DetalleRecibo({ usuario }: { usuario: Usuario }) {
   const navegar = useNavigate();
   const refrescar = useRefrescarRecibos();
   const [verClave, setVerClave] = useState(false);
+  const impresion = useImprimir();
   const consulta = useQuery({ queryKey: ["recibo", id], queryFn: () => api<ReciboDetalle>(`/recibos/${id}`) });
 
   const accion = useMutation({
@@ -57,7 +60,10 @@ export default function DetalleRecibo({ usuario }: { usuario: Usuario }) {
             {pendiente && <Cuenta fecha={r.fecha_entrega_estimada} grande />}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="secundario" cargando={impresion.imprimiendo} onClick={() => impresion.imprimir((n, ancho) => ticketRecibo(r, n, ancho))}>
+            <Printer className="size-4" aria-hidden /> Imprimir
+          </Boton>
           {pendiente && (
             <Link to={`/recibos/${r.id}/editar`} className={`${ESTILO_LINK_BOTON} bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50`}>
               <Pencil className="size-4" aria-hidden /> Editar
@@ -77,12 +83,17 @@ export default function DetalleRecibo({ usuario }: { usuario: Usuario }) {
       </div>
 
       {error && <Aviso>{error.message}</Aviso>}
+      {impresion.error && <Aviso>{impresion.error}</Aviso>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Tarjeta>
           <h2 className="mb-3 font-semibold">Cliente</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <Dato etiqueta="Nombre">{r.nombre_cliente}</Dato>
+            <Dato etiqueta="Nombre">
+              <Link to={`/clientes?${new URLSearchParams({ nombre: r.nombre_cliente })}`} className="text-marca hover:underline">
+                {r.nombre_cliente}
+              </Link>
+            </Dato>
             <Dato etiqueta="Teléfono">
               <a href={`tel:${r.telefono_cliente}`} className="inline-flex items-center gap-1 text-marca hover:underline">
                 <Phone className="size-3.5" aria-hidden />
