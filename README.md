@@ -44,23 +44,33 @@ Requisitos: Python 3.12, Node 22 y Docker Desktop abierto.
 docker compose up -d db
 ```
 
-**2. Backend** (en `backend/`)
+**2. Backend** — todo dentro de la carpeta `backend/` (ahí están `pyproject.toml`, `.env` y `alembic/`)
+
+Solo la primera vez:
 
 ```powershell
+cd backend
 python -m venv .venv
 .venv\Scripts\pip install -e ".[dev]"
 copy .env.example .env
 .venv\Scripts\alembic upgrade head
 .venv\Scripts\python -m app.cli crear-admin --usuario jefe --nombre "Nombre del jefe" --negocio "COMPUCEL"
+```
+
+Cada día:
+
+```powershell
+cd backend
 .venv\Scripts\uvicorn app.main:app --reload
 ```
 
 Edita `SECRET_KEY` en `.env` antes de usarlo en serio. La documentación de la API queda en
 http://localhost:8000/api/docs.
 
-**3. Frontend** (en `frontend/`)
+**3. Frontend** — en otra terminal, dentro de `frontend/`
 
 ```powershell
+cd frontend
 npm install
 npm run dev
 ```
@@ -174,11 +184,48 @@ que Safari bloquea). Las migraciones se aplican solas cada vez que arranca.
 
 Los límites de los planes gratis cambian: revisarlos al crear las cuentas.
 
-**Copias de seguridad.** Neon guarda un historial corto para restaurar. Además conviene sacar
-una copia completa de vez en cuando (requiere Docker abierto):
+## Copias de seguridad
+
+Neon (plan gratis) solo permite volver a cualquier momento de las **últimas ~6 horas**. Por eso
+hay una copia automática diaria: `.github/workflows/copia-de-seguridad.yml`.
+
+- Cada día a las 3:00 a. m. (hora de Colombia) GitHub saca una copia completa de la base,
+  la **cifra** (tiene nombres, teléfonos, cédulas y claves de equipos) y la guarda 90 días en
+  la pestaña **Actions** del repositorio. Si falla, GitHub avisa por correo.
+- Se puede sacar una copia en cualquier momento: Actions → «Copia de seguridad» → **Run workflow**.
+
+**Configurarla (una sola vez)** — en GitHub: Settings → Secrets and variables → Actions →
+*New repository secret*:
+
+| Secreto | Valor |
+|---|---|
+| `NEON_DATABASE_URL` | La URL de conexión de Neon (la misma que tiene Render) |
+| `BACKUP_PASSPHRASE` | Una contraseña larga inventada para cifrar las copias |
+
+Guarda `BACKUP_PASSPHRASE` fuera de GitHub (gestor de contraseñas o papel en un lugar seguro):
+**sin ella las copias no se pueden abrir**. Después pulsa *Run workflow* una vez para comprobar
+que sale en verde.
+
+**Restaurar una copia** (requiere Docker abierto; usar Git Bash, que trae `gpg`):
+
+1. Actions → la ejecución del día que quieres → *Artifacts* → descargar y descomprimir el `.zip`.
+2. Descifrar (pide la `BACKUP_PASSPHRASE`):
+   ```bash
+   gpg --output compucel.dump --decrypt compucel_AAAA-MM-DD_HHMM.dump.gpg
+   ```
+3. Cargarla en una base **nueva y vacía** (en Neon: *Branches → Create branch* o una base nueva)
+   y revisar que esté bien antes de apuntar Render a ella:
+   ```bash
+   docker run --rm -i postgres:18-alpine pg_restore --no-owner --no-privileges \
+     --dbname "<URL de la base nueva>" < compucel.dump
+   ```
+4. Cambiar `DATABASE_URL` en Render por la URL de esa base. Borrar `compucel.dump` del PC
+   cuando termines (es la base sin cifrar).
+
+**Copia manual a tu PC** (además de la automática, sin cifrar; guárdala en un lugar seguro):
 
 ```powershell
-docker run --rm postgres:17-alpine pg_dump "<la URL de Neon>" > copia-compucel.sql
+docker run --rm postgres:18-alpine pg_dump --format=custom "<la URL de Neon>" > copia-compucel.dump
 ```
 
 ## Fases

@@ -20,3 +20,8 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Copias de seguridad de la base (datos reales de clientes): nunca al repositorio
+*.sql
+*.dump
+*.gpg

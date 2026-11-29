@@ -1,0 +1,76 @@
+# Copia de seguridad diaria de la base de datos de producción (Neon).
+#
+# Cada noche saca una copia completa con pg_dump, la CIFRA con una contraseña (tiene datos de
+# clientes: nombres, teléfonos, cédulas y claves de equipos) y la guarda como "artifact" del
+# repositorio durante 90 días. Si falla, GitHub avisa por correo.
+#
+# Requiere dos secretos en GitHub (Settings > Secrets and variables > Actions):
+#   NEON_DATABASE_URL  la URL de conexión de Neon (la misma de Render)
+#   BACKUP_PASSPHRASE  una contraseña larga para cifrar las copias. GUARDARLA en un lugar
+#                      seguro: sin ella las copias no se pueden abrir.
+#
+# Restaurar: ver la sección "Copias de seguridad" del README.
+
+name: Copia de seguridad
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # 3:00 a. m. en Colombia (08:00 UTC)
+  workflow_dispatch: # botón "Run workflow" para sacar una copia a mano
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-de-seguridad
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Revisar secretos
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Faltan los secretos NEON_DATABASE_URL y/o BACKUP_PASSPHRASE"
+            exit 1
+          fi
+
+      - name: Sacar y cifrar la copia
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          FECHA=$(TZ=America/Bogota date +%Y-%m-%d_%H%M)
+          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          mkdir -p copia
+          # pg_dump de la misma versión que el servidor (Neon con Postgres 18). Formato
+          # "custom" (-Fc): comprimido y se restaura con pg_restore.
+          docker run --rm postgres:18-alpine \
+            pg_dump --format=custom --no-owner --no-privileges "$NEON_DATABASE_URL" \
+            > "copia/compucel_$FECHA.dump"
+          TAMANO=$(stat -c %s "copia/compucel_$FECHA.dump")
+          if [ "$TAMANO" -lt 1024 ]; then
+            echo "::error::La copia salió vacía o muy pequeña ($TAMANO bytes)"
+            exit 1
+          fi
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 \
+            --output "copia/compucel_$FECHA.dump.gpg" "copia/compucel_$FECHA.dump" \
+            3<<<"$BACKUP_PASSPHRASE"
+          rm "copia/compucel_$FECHA.dump" # solo se sube la versión cifrada
+          echo "Copia cifrada: $(stat -c %s "copia/compucel_$FECHA.dump.gpg") bytes"
+
+      - name: Guardar la copia (90 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: compucel_${{ env.FECHA }}
+          path: copia/*.gpg
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0 # ya va comprimida y cifrada
