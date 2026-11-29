@@ -92,8 +92,12 @@ export function Tarjeta({ children, className = "" }: { children: ReactNode; cla
   return <section className={`rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6 ${className}`}>{children}</section>;
 }
 
-export function Aviso({ tipo = "error", children }: { tipo?: "error" | "exito"; children: ReactNode }) {
-  const estilo = tipo === "error" ? "bg-red-50 text-red-800 ring-red-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200";
+export function Aviso({ tipo = "error", children }: { tipo?: "error" | "exito" | "advertencia"; children: ReactNode }) {
+  const estilo = {
+    error: "bg-red-50 text-red-800 ring-red-200",
+    exito: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+    advertencia: "bg-amber-50 text-amber-900 ring-amber-200",
+  }[tipo];
   return (
     <p role={tipo === "error" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ring-1 ${estilo}`}>
       {children}

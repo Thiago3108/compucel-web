@@ -12,6 +12,7 @@ import DetalleFactura from "./paginas/facturas/DetalleFactura";
 import Facturas from "./paginas/facturas/Facturas";
 import FormFactura from "./paginas/facturas/FormFactura";
 import Impresora from "./paginas/Impresora";
+import Informes from "./paginas/informes/Informes";
 import Inicio from "./paginas/Inicio";
 import Login from "./paginas/Login";
 import Inventario from "./paginas/inventario/Inventario";
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="facturas/:id/editar" element={esAdmin ? <FormFactura /> : <Navigate to="/facturas" replace />} />
           <Route path="inventario" element={<Inventario usuario={usuario} />} />
           <Route path="pedidos" element={esAdmin ? <Pedidos /> : <Navigate to="/" replace />} />
+          <Route path="informes" element={esAdmin ? <Informes /> : <Navigate to="/" replace />} />
           <Route path="clientes" element={<Cliente />} />
           <Route path="movimientos" element={<Movimientos />} />
           <Route path="impresora" element={<Impresora />} />

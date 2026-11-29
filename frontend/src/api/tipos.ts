@@ -200,6 +200,92 @@ export interface HistorialCliente {
   total_facturado: number;
 }
 
+// --- Informes (solo admin) ---
+
+export interface InformeVentas {
+  desde: string;
+  hasta: string;
+  agrupacion: "dia" | "semana" | "mes";
+  resumen: {
+    total: number;
+    facturas: number;
+    ticket_promedio: number;
+    productos: number;
+    servicios: number;
+    costo: number;
+    ganancia: number;
+    margen: number;
+    lineas_sin_costo: number;
+  };
+  total_periodo_anterior: number;
+  serie: { periodo: string; total: number; ganancia: number; facturas: number }[];
+}
+
+export interface ProductoVendido {
+  producto_id: number;
+  nombre: string;
+  unidades: number;
+  ingresos: number;
+  ganancia: number;
+  stock_actual: number;
+  activo: boolean;
+}
+
+export interface InformeEstancados {
+  dias: number;
+  valor_inmovilizado: number;
+  productos: {
+    producto_id: number;
+    nombre: string;
+    stock: number;
+    costo: number;
+    valor_inmovilizado: number;
+    ultima_salida: string | null;
+    dias_sin_salida: number | null;
+    ubicacion: string;
+  }[];
+}
+
+export interface InformeReparaciones {
+  recibidos: number;
+  arreglados: number;
+  entregados: number;
+  entregados_cobrados: number;
+  entregados_sin_cobro: number;
+  ingresos: number;
+  horas_promedio_reparacion: number | null;
+  arreglados_a_tiempo: number;
+  porcentaje_a_tiempo: number | null;
+  pendientes_vencidos: number;
+  sin_recoger: {
+    recibo_id: number;
+    nombre_cliente: string;
+    telefono_cliente: string;
+    referencia_celular: string;
+    dias_desde_arreglado: number;
+    saldo: number;
+  }[];
+}
+
+export interface EmpleadoInforme {
+  usuario_id: number;
+  nombre: string;
+  activo: boolean;
+  facturas: number;
+  vendido: number;
+  ganancia: number;
+  recibos_recibidos: number;
+}
+
+export interface ClienteTop {
+  nombre: string;
+  telefono: string;
+  compras: number;
+  total: number;
+  equipos: number;
+  ultima_visita: string;
+}
+
 export const ETIQUETA_ROL: Record<Rol, string> = {
   ADMIN: "Administrador",
   EMPLEADO: "Empleado",

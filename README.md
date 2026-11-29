@@ -133,6 +133,21 @@ funciona igual que en producción.
 - Historial por cliente (`/clientes?nombre=…`): sus recibos y facturas; se abre tocando el nombre
   del cliente en un recibo o una factura.
 
+## Informes (solo admin)
+
+Sección **Informes**, con un periodo común (hoy, 7 días, 30 días, este mes, mes pasado, este año
+o fechas a mano) y botón **Excel** (CSV) en cada tabla:
+
+- **Ventas y ganancia:** vendido, ganancia y margen (con el costo guardado al vender; el servicio
+  técnico cuenta completo), facturas, ticket promedio, comparación con el periodo anterior y
+  gráfico por día, semana o mes. Avisa si se vendieron productos sin costo registrado.
+- **Productos:** los más vendidos (por unidades, ingresos o ganancia) y los **estancados**: con
+  stock y sin ninguna venta ni uso en 30, 60 o 90 días, con la plata quieta (stock × costo).
+- **Reparaciones:** recibidos, arreglados, entregados (con y sin cobro), tiempo promedio de
+  reparación, % listos a tiempo y equipos arreglados sin recoger hace más de 30 días.
+- **Por empleado:** facturas, vendido, ganancia y equipos recibidos por usuario.
+- **Mejores clientes:** los que más compran y más equipos traen.
+
 ## Migraciones
 
 Cada cambio de tablas necesita una migración (nunca borrar y recrear la base):

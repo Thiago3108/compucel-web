@@ -12,6 +12,7 @@ from app.routers import (
     auth,
     clientes,
     facturas,
+    informes,
     inicio,
     movimientos,
     pedidos,
@@ -66,6 +67,7 @@ api.include_router(facturas.router)
 api.include_router(clientes.router)
 api.include_router(pedidos.router)
 api.include_router(inicio.router)
+api.include_router(informes.router)
 
 
 @api.get("/salud", tags=["sistema"])

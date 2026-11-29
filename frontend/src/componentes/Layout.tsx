@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  ChartColumn,
   CircleUser,
   Ellipsis,
   House,
@@ -34,6 +35,7 @@ const SECCIONES: Seccion[] = [
   { ruta: "/facturas", texto: "Facturas", icono: Receipt, principal: true },
   { ruta: "/inventario", texto: "Inventario", icono: Package, principal: true },
   { ruta: "/pedidos", texto: "Pedidos", icono: Truck, soloAdmin: true },
+  { ruta: "/informes", texto: "Informes", icono: ChartColumn, soloAdmin: true },
   { ruta: "/movimientos", texto: "Movimientos", icono: ArrowLeftRight },
   { ruta: "/usuarios", texto: "Usuarios", icono: Users, soloAdmin: true },
   { ruta: "/ajustes", texto: "Ajustes", icono: Settings, soloAdmin: true },
