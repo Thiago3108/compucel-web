@@ -1,8 +1,12 @@
-# COMPUCEL web
+# Sistema de taller web (COMPUCEL y CELUMAX)
 
 Versión web del sistema de taller (recibos de reparación, facturas, inventario, pedidos)
-para usar desde iPhone, iPad o PC. Es independiente de la APK Android: tiene su propia
-base de datos y varios usuarios (administrador y empleados).
+para usar desde iPhone, iPad o PC, con varios usuarios (administrador y empleados).
+
+El mismo código sirve a **dos negocios distintos**, cada uno con su propio despliegue, su
+propia base de datos y sus propios clientes e inventario: **COMPUCEL** y **CELUMAX** (que antes
+usaba la APK Android; sus datos se importan con `importar-apk`, ver «Segundo negocio»). El
+nombre, los datos del ticket y la nota legal de cada uno salen de su pantalla de Ajustes.
 
 | Capa | Tecnología |
 |---|---|
@@ -199,6 +203,48 @@ que Safari bloquea). Las migraciones se aplican solas cada vez que arranca.
 
 Los límites de los planes gratis cambian: revisarlos al crear las cuentas.
 
+## Segundo negocio (CELUMAX)
+
+Mismo repositorio, **cuentas propias de CELUMAX** en Neon y Render (el plan gratis de Render da
+750 h al mes por cuenta: alcanza para un solo servicio encendido todo el mes).
+
+1. **Neon** (cuenta de CELUMAX): proyecto nuevo, región *AWS US East 1 (N. Virginia)*,
+   Postgres 18. Copiar su *connection string*.
+2. **Render** (cuenta de CELUMAX): *New → Web Service* → conectar GitHub y elegir **este mismo
+   repositorio** → *Language: Docker*, nombre `celumax`, plan *Free*, *Health check path*
+   `/api/salud`. Variables de entorno:
+   - `DATABASE_URL`: la URL de Neon de CELUMAX
+   - `SECRET_KEY`: *Generate* (una distinta a la de COMPUCEL)
+   - `ZONA_HORARIA`: `America/Bogota`
+
+   No usar *Blueprint*: `render.yaml` es el de COMPUCEL. Cada `git push` a la rama principal
+   actualiza los dos negocios.
+3. **Sacar la copia de la APK**: en la APK, Ajustes → copia de seguridad a Drive. Descargar el
+   `.zip` más reciente de la carpeta *ApkMobileBackup* de Google Drive. Anotar los datos del
+   negocio que muestra la APK en Ajustes (nombre, NIT, nota legal…): no vienen en la copia.
+4. **Importar** desde este PC (en `backend/`), apuntando a la base de CELUMAX. Si Render aún no
+   terminó su primer despliegue, crear las tablas con `alembic upgrade head` antes:
+   ```powershell
+   $env:DATABASE_URL = "<URL de Neon de CELUMAX>"
+   .venv\Scripts\alembic upgrade head
+   .venv\Scripts\python -m app.cli importar-apk --archivo "C:\ruta\backup.zip" --probar
+   ```
+   El ensayo (`--probar`) muestra cuánto se importa y qué se corrige (nombres o códigos de
+   barras repetidos, stock negativo, etc.) sin guardar nada. Si se ve bien:
+   ```powershell
+   .venv\Scripts\python -m app.cli importar-apk --archivo "C:\ruta\backup.zip"
+   .venv\Scripts\python -m app.cli crear-admin --usuario jefe --nombre "Nombre" --negocio "CELUMAX" --ver-clave
+   Remove-Item Env:DATABASE_URL
+   ```
+   Se conservan los números de productos, recibos y facturas de la APK. La base debe estar
+   vacía: si se importó mal, crear una base nueva en Neon y repetir.
+5. Entrar a la web de CELUMAX → **Ajustes**: llenar los datos del negocio y la nota legal.
+6. UptimeRobot: un segundo monitor a `https://<celumax>.onrender.com/api/salud`.
+7. Copias de seguridad: agregar los secretos `CELUMAX_DATABASE_URL` y
+   `CELUMAX_BACKUP_PASSPHRASE` (ver abajo).
+8. Desde ese momento CELUMAX trabaja en la web: dejar de registrar cosas en la APK (lo que se
+   haga en ella después de la copia no pasa a la web).
+
 ## Copias de seguridad
 
 Neon (plan gratis) solo permite volver a cualquier momento de las **últimas ~6 horas**. Por eso
@@ -212,14 +258,17 @@ hay una copia automática diaria: `.github/workflows/copia-de-seguridad.yml`.
 **Configurarla (una sola vez)** — en GitHub: Settings → Secrets and variables → Actions →
 *New repository secret*:
 
-| Secreto | Valor |
-|---|---|
-| `NEON_DATABASE_URL` | La URL de conexión de Neon (la misma que tiene Render) |
-| `BACKUP_PASSPHRASE` | Una contraseña larga inventada para cifrar las copias |
+| Negocio | Secreto | Valor |
+|---|---|---|
+| COMPUCEL | `NEON_DATABASE_URL` | La URL de conexión de Neon de COMPUCEL (la de su Render) |
+| COMPUCEL | `BACKUP_PASSPHRASE` | Una contraseña larga inventada para cifrar sus copias |
+| CELUMAX | `CELUMAX_DATABASE_URL` | La URL de conexión de Neon de CELUMAX |
+| CELUMAX | `CELUMAX_BACKUP_PASSPHRASE` | Otra contraseña larga, distinta a la de COMPUCEL |
 
-Guarda `BACKUP_PASSPHRASE` fuera de GitHub (gestor de contraseñas o papel en un lugar seguro):
-**sin ella las copias no se pueden abrir**. Después pulsa *Run workflow* una vez para comprobar
-que sale en verde.
+Cada negocio se copia por separado (archivos `compucel_…` y `celumax_…`); uno sin sus secretos
+se salta sin error. Guarda cada contraseña fuera de GitHub (gestor de contraseñas o papel en un
+lugar seguro): **sin ella sus copias no se pueden abrir**. Después pulsa *Run workflow* una vez
+para comprobar que sale en verde.
 
 **Restaurar una copia** (requiere Docker abierto; usar Git Bash, que trae `gpg`):
 

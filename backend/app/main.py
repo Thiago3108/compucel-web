@@ -24,7 +24,7 @@ from app.routers import (
 settings = get_settings()
 
 app = FastAPI(
-    title="COMPUCEL API",
+    title="API del taller",
     version="0.1.0",
     # La documentación interactiva solo en desarrollo.
     docs_url="/api/docs" if settings.ENTORNO == "desarrollo" else None,

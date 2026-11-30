@@ -1,13 +1,14 @@
-# Copia de seguridad diaria de la base de datos de producción (Neon).
+# Copia de seguridad diaria de la base de datos de producción de CADA negocio (Neon).
 #
 # Cada noche saca una copia completa con pg_dump, la CIFRA con una contraseña (tiene datos de
 # clientes: nombres, teléfonos, cédulas y claves de equipos) y la guarda como "artifact" del
 # repositorio durante 90 días. Si falla, GitHub avisa por correo.
 #
-# Requiere dos secretos en GitHub (Settings > Secrets and variables > Actions):
-#   NEON_DATABASE_URL  la URL de conexión de Neon (la misma de Render)
-#   BACKUP_PASSPHRASE  una contraseña larga para cifrar las copias. GUARDARLA en un lugar
-#                      seguro: sin ella las copias no se pueden abrir.
+# Secretos en GitHub (Settings > Secrets and variables > Actions), uno por negocio:
+#   COMPUCEL: NEON_DATABASE_URL     y BACKUP_PASSPHRASE
+#   CELUMAX:  CELUMAX_DATABASE_URL  y CELUMAX_BACKUP_PASSPHRASE
+# Un negocio sin sus dos secretos se salta (sin error). Guardar cada contraseña fuera de
+# GitHub: sin ella sus copias no se pueden abrir.
 #
 # Restaurar: ver la sección "Copias de seguridad" del README.
 
@@ -29,47 +30,63 @@ jobs:
   copia:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false # si falla un negocio, el otro igual se copia
+      matrix:
+        include:
+          - negocio: compucel
+            secreto_url: NEON_DATABASE_URL
+            secreto_clave: BACKUP_PASSPHRASE
+          - negocio: celumax
+            secreto_url: CELUMAX_DATABASE_URL
+            secreto_clave: CELUMAX_BACKUP_PASSPHRASE
+    env:
+      DATABASE_URL: ${{ secrets[matrix.secreto_url] }}
+      PASSPHRASE: ${{ secrets[matrix.secreto_clave] }}
     steps:
       - name: Revisar secretos
-        env:
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        id: revisar
         run: |
-          if [ -z "$NEON_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::Faltan los secretos NEON_DATABASE_URL y/o BACKUP_PASSPHRASE"
+          if [ -z "$DATABASE_URL" ] && [ -z "$PASSPHRASE" ]; then
+            echo "::notice::${{ matrix.negocio }}: sin secretos configurados, se salta"
+            echo "configurado=no" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::${{ matrix.negocio }}: falta ${{ matrix.secreto_url }} o ${{ matrix.secreto_clave }}"
             exit 1
+          else
+            echo "configurado=si" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Sacar y cifrar la copia
-        env:
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        if: steps.revisar.outputs.configurado == 'si'
         run: |
           set -euo pipefail
           FECHA=$(TZ=America/Bogota date +%Y-%m-%d_%H%M)
-          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          ARCHIVO="${{ matrix.negocio }}_$FECHA"
+          echo "ARCHIVO=$ARCHIVO" >> "$GITHUB_ENV"
           mkdir -p copia
           # pg_dump de la misma versión que el servidor (Neon con Postgres 18). Formato
           # "custom" (-Fc): comprimido y se restaura con pg_restore.
           docker run --rm postgres:18-alpine \
-            pg_dump --format=custom --no-owner --no-privileges "$NEON_DATABASE_URL" \
-            > "copia/compucel_$FECHA.dump"
-          TAMANO=$(stat -c %s "copia/compucel_$FECHA.dump")
+            pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+            > "copia/$ARCHIVO.dump"
+          TAMANO=$(stat -c %s "copia/$ARCHIVO.dump")
           if [ "$TAMANO" -lt 1024 ]; then
             echo "::error::La copia salió vacía o muy pequeña ($TAMANO bytes)"
             exit 1
           fi
           gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
             --symmetric --cipher-algo AES256 \
-            --output "copia/compucel_$FECHA.dump.gpg" "copia/compucel_$FECHA.dump" \
-            3<<<"$BACKUP_PASSPHRASE"
-          rm "copia/compucel_$FECHA.dump" # solo se sube la versión cifrada
-          echo "Copia cifrada: $(stat -c %s "copia/compucel_$FECHA.dump.gpg") bytes"
+            --output "copia/$ARCHIVO.dump.gpg" "copia/$ARCHIVO.dump" \
+            3<<<"$PASSPHRASE"
+          rm "copia/$ARCHIVO.dump" # solo se sube la versión cifrada
+          echo "Copia cifrada: $(stat -c %s "copia/$ARCHIVO.dump.gpg") bytes"
 
       - name: Guardar la copia (90 días)
+        if: steps.revisar.outputs.configurado == 'si'
         uses: actions/upload-artifact@v4
         with:
-          name: compucel_${{ env.FECHA }}
+          name: ${{ env.ARCHIVO }}
           path: copia/*.gpg
           retention-days: 90
           if-no-files-found: error

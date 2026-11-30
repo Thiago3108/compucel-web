@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import getpass
 import sys
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -49,6 +50,10 @@ async def crear_admin(usuario: str, nombre: str, clave: str, negocio: str | None
 
 
 def main() -> None:
+    # La consola de Windows (cp1252) no tiene todos los caracteres: nunca caerse por eso.
+    for flujo in (sys.stdout, sys.stderr):
+        if hasattr(flujo, "reconfigure"):
+            flujo.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="comando", required=True)
     p = sub.add_parser("crear-admin", help="Crea el administrador o le restablece la clave")
@@ -63,7 +68,13 @@ def main() -> None:
     pr = sub.add_parser("probar-clave", help="Dice si una clave coincide con la guardada")
     pr.add_argument("--usuario", required=True)
     pr.add_argument("--ver-clave", action="store_true")
+    im = sub.add_parser("importar-apk", help="Pasa a esta base los datos de la APK Android")
+    im.add_argument("--archivo", required=True, help="backup.zip de la APK (o la base suelta)")
+    im.add_argument("--probar", action="store_true", help="Ensayo: muestra qué pasaría y no guarda")
     args = parser.parse_args()
+
+    if args.comando == "importar-apk":
+        sys.exit(asyncio.run(_importar(Path(args.archivo), args.probar)))
 
     if args.comando == "probar-clave":
         clave = _pedir_clave("Clave a probar: ", args.ver_clave)
@@ -100,6 +111,26 @@ async def probar_clave(usuario: str, clave: str) -> str:
     if verificar_clave(clave, u.clave_hash):
         return f"COINCIDE: esa es la clave de '{u.usuario}' {detalle}."
     return f"NO coincide con la clave guardada de '{u.usuario}' {detalle}."
+
+
+async def _importar(archivo: Path, probar: bool) -> int:
+    from app.importar_apk import ErrorImportacion, importar_archivo
+
+    try:
+        async with SesionLocal() as db:
+            resultado = await importar_archivo(db, archivo, probar=probar)
+    except ErrorImportacion as e:
+        print(f"No se importó nada: {e}")
+        return 1
+    finally:
+        await engine.dispose()
+    print(resultado.resumen())
+    print()
+    if probar:
+        print("ENSAYO: no se guardó nada. Si todo se ve bien, repite sin --probar.")
+    else:
+        print("Listo. Llena los datos del negocio en Ajustes y crea el administrador si falta.")
+    return 0
 
 
 if __name__ == "__main__":
